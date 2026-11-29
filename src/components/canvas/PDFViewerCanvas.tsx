@@ -3075,8 +3075,9 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
         ];
         const fixedCorner = corners[oppIdx];
         const keepAspect =
-          (orig.type === 'stamp' && Boolean((orig as StampMarkup).imageDataUrl)) ||
-          (Boolean(orig.compoundPaths?.length) && isShiftPressed);
+          orig.type === 'stamp' ||
+          Boolean(orig.compoundPaths?.length) ||
+          ((orig.type === 'textbox' || orig.type === 'callout' || orig.type === 'cloud_plus') && isShiftPressed);
         let newBox: { x: number; y: number; width: number; height: number };
         if (keepAspect && b.width > 1 && b.height > 1) {
           const aspect = b.width / b.height;
@@ -3101,10 +3102,35 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
         }
         updates.boxRect = newBox;
 
-        // Se è un simbolo composto (BTX / Gruppo), scala proporzionalmente tutti i compoundPaths e points!
+        const STANDARD_FONT_SIZES = [6, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48, 60, 72];
+        const snapFontSize = (raw: number) => {
+          let best = STANDARD_FONT_SIZES[0];
+          let bestDiff = Math.abs(raw - best);
+          for (const s of STANDARD_FONT_SIZES) {
+            const d = Math.abs(raw - s);
+            if (d < bestDiff) {
+              best = s;
+              bestDiff = d;
+            }
+          }
+          return best;
+        };
+
+        // Scala proporzionalmente il testo discretizzato su textbox, callout e cloud+
+        if (
+          (orig.type === 'textbox' || orig.type === 'callout' || orig.type === 'cloud_plus') &&
+          typeof (orig as any).fontSize === 'number' &&
+          b.height > 1
+        ) {
+          const ratio = Math.max(0.25, Math.min(newBox.width / Math.max(1, b.width), newBox.height / b.height));
+          updates.fontSize = snapFontSize((orig as any).fontSize * ratio);
+        }
+
+        // Se è un simbolo composto (BTX / Gruppo), scala proporzionalmente tutti i compoundPaths e il testo discretizzato!
         if (orig.compoundPaths && Array.isArray(orig.compoundPaths) && b.width > 0.5 && b.height > 0.5) {
           const sx = Math.max(0.05, newBox.width / b.width);
           const sy = Math.max(0.05, newBox.height / b.height);
+          const uniformS = Math.min(sx, sy);
           updates.compoundPaths = orig.compoundPaths.map((cp: any) => {
             const res = { ...cp };
             if (cp.points) {
@@ -3137,7 +3163,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
               };
             }
             if (cp.type === 'text' && cp.fontSize) {
-              res.fontSize = Math.max(2, cp.fontSize * Math.min(sx, sy));
+              res.fontSize = snapFontSize(cp.fontSize * uniformS);
             }
             return res;
           });
@@ -3418,6 +3444,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
 
   const isErasingRef = useRef<boolean>(false);
   const penButtonModeRef = useRef<'eraser' | 'pan' | 'select' | null>(null);
+  const pinchLockUntilAllUpRef = useRef<boolean>(false);
   const isDrawingFreehandCloudRef = useRef<boolean>(false);
   const activePointersRef = useRef<Map<number, { x: number; y: number; type: string }>>(new Map());
   const activePenIdRef = useRef<number | null>(null);
@@ -3480,10 +3507,30 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
       touchPinchRef.current = null;
       lastDrawStartTimeRef.current = Date.now();
 
-      const isStylusButton = e.button === 2 || (e.buttons & 2) !== 0 || (e.buttons & 32) !== 0;
-      if (isStylusButton) {
-        penButtonModeRef.current = penButtonAction;
+      const isUpperStylusButton = (e.buttons & 32) !== 0 || e.button === 5;
+      const isLowerStylusButton = !isUpperStylusButton && (e.button === 2 || (e.buttons & 2) !== 0);
+
+      // Tasto superiore penna (tieni premuto): Gomma al volo
+      if (isUpperStylusButton) {
+        penButtonModeRef.current = 'eraser';
+        isErasingRef.current = true;
+        const synth = buildSyntheticMouseEvent(e.clientX, e.clientY);
+        const rawPt = getPdfPointFromEvent(synth);
+        if (rawPt) {
+          const pageIndex = getPageIndexFromEvent(synth);
+          const hit = markups
+            .filter((m) => isMarkupBelongingToPane(m) && (m.pageIndex ?? 0) === pageIndex && !useAppStore.getState().lockedMarkupIds.includes(m.id))
+            .reverse()
+            .find((m) => HitTester.hitTestMarkup(rawPt, m, 12 / viewport.zoom));
+          if (hit) deleteMarkup(hit.id);
+        }
+        return;
+      }
+
+      // Tasto inferiore penna (click): alterna tra Seleziona e Pan (oppure usa penButtonAction se impostato su Gomma)
+      if (isLowerStylusButton) {
         if (penButtonAction === 'eraser') {
+          penButtonModeRef.current = 'eraser';
           isErasingRef.current = true;
           const synth = buildSyntheticMouseEvent(e.clientX, e.clientY);
           const rawPt = getPdfPointFromEvent(synth);
@@ -3497,28 +3544,15 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
           }
           return;
         }
-        if (penButtonAction === 'pan') {
-          setIsPanning(true);
-          setPanStart({ x: e.clientX - viewport.panX, y: e.clientY - viewport.panY });
-          return;
-        }
-        if (penButtonAction === 'select') {
-          const synth = buildSyntheticMouseEvent(e.clientX, e.clientY);
-          const rawPt = getPdfPointFromEvent(synth);
-          if (rawPt) {
-            const pageIndex = getPageIndexFromEvent(synth);
-            const hit = markups
-              .filter((m) => isMarkupBelongingToPane(m) && (m.pageIndex ?? 0) === pageIndex)
-              .reverse()
-              .find((m) => HitTester.hitTestMarkup(rawPt, m, 10 / viewport.zoom));
-            selectMarkup(hit ? hit.id : null);
-          }
-          return;
-        }
-      } else {
-        penButtonModeRef.current = null;
+        const nextTool = activeTool === 'select' ? 'pan' : 'select';
+        setActiveTool(nextTool);
+        setSavedToastMsg(nextTool === 'select' ? 'Focus Pen: Selezione' : 'Focus Pen: Panoramica');
+        setTimeout(() => setSavedToastMsg(null), 1200);
+        penButtonModeRef.current = nextTool;
+        return;
       }
 
+      penButtonModeRef.current = null;
       handleMouseDown(buildSyntheticMouseEvent(e.clientX, e.clientY));
       return;
     }
@@ -3528,9 +3562,10 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
     const touchPts = Array.from(activePointersRef.current.values()).filter((p) => p.type === 'touch');
 
     if (touchPts.length >= 2) {
-      // 2 dita -> Pinch-to-Zoom + Pan (annulla eventuale micro-disegno appena iniziato dal 1° dito)
+      // 2 dita -> Pinch-to-Zoom + Pan (blocca micro-pan/disegno finché non si sollevano tutte le dita)
       cancelInProgressMicroDraw();
       singleTouchPanRef.current = null;
+      pinchLockUntilAllUpRef.current = true;
       const t1 = touchPts[0];
       const t2 = touchPts[1];
       const dist = Math.hypot(t2.x - t1.x, t2.y - t1.y);
@@ -3547,6 +3582,8 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
       };
       return;
     }
+
+    if (pinchLockUntilAllUpRef.current) return;
 
     if (touchPts.length === 1 && !touchPinchRef.current?.active) {
       // Se si sta usando la Focus Pen (negli ultimi 6s) e lo strumento attivo disegna, 1 dito fa PAN invece di scarabocchiare
@@ -3627,6 +3664,8 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
         return;
       }
 
+      if (pinchLockUntilAllUpRef.current) return;
+
       if (singleTouchPanRef.current && singleTouchPanRef.current.pointerId === e.pointerId) {
         const p = singleTouchPanRef.current;
         setViewport({
@@ -3661,13 +3700,16 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
     }
 
     activePointersRef.current.delete(e.pointerId);
+    const remainingTouches = Array.from(activePointersRef.current.values()).filter((p) => p.type === 'touch');
+    if (remainingTouches.length === 0) {
+      pinchLockUntilAllUpRef.current = false;
+    }
     if (singleTouchPanRef.current?.pointerId === e.pointerId) {
       singleTouchPanRef.current = null;
       return;
     }
-    if (touchPinchRef.current?.active) {
-      const touchPts = Array.from(activePointersRef.current.values()).filter((p) => p.type === 'touch');
-      if (touchPts.length < 2) {
+    if (touchPinchRef.current?.active || pinchLockUntilAllUpRef.current) {
+      if (remainingTouches.length < 2) {
         touchPinchRef.current = null;
       }
       return;

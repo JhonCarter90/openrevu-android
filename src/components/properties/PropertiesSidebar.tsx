@@ -154,32 +154,41 @@ export const PropertiesSidebar: React.FC = () => {
               </span>
             </div>
 
-            {selectedMarkup && (
-              <div className="flex items-center space-x-1 shrink-0">
-                <button
-                  onClick={() => toggleLockMarkup(selectedMarkup.id)}
-                  className={`p-1 rounded transition ${isLocked ? 'text-[#ffaa00] bg-[#333]' : 'text-[#888] hover:text-white'}`}
-                  title={isLocked ? 'Sblocca marcatura (Lock attivo)' : 'Blocca marcatura contro modifiche accidentali'}
-                >
-                  {isLocked ? <Lock size={13} /> : <Unlock size={13} />}
-                </button>
-                <button
-                  onClick={handleDuplicate}
-                  className="p-1 hover:bg-[#333] text-[#888] hover:text-white rounded transition"
-                  title="Duplica marcatura (Ctrl+D)"
-                >
-                  <Copy size={13} />
-                </button>
-                <button
-                  onClick={() => deleteMarkup(selectedMarkup.id)}
-                  disabled={isLocked}
-                  className="p-1 hover:bg-red-500/20 text-[#888] hover:text-red-400 disabled:opacity-30 rounded transition"
-                  title="Elimina marcatura (Canc)"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            )}
+            <div className="flex items-center space-x-1 shrink-0">
+              {selectedMarkup && (
+                <>
+                  <button
+                    onClick={() => toggleLockMarkup(selectedMarkup.id)}
+                    className={`p-1 rounded transition ${isLocked ? 'text-[#ffaa00] bg-[#333]' : 'text-[#888] hover:text-white'}`}
+                    title={isLocked ? 'Sblocca marcatura (Lock attivo)' : 'Blocca marcatura contro modifiche accidentali'}
+                  >
+                    {isLocked ? <Lock size={13} /> : <Unlock size={13} />}
+                  </button>
+                  <button
+                    onClick={handleDuplicate}
+                    className="p-1 hover:bg-[#333] text-[#888] hover:text-white rounded transition"
+                    title="Duplica marcatura (Ctrl+D)"
+                  >
+                    <Copy size={13} />
+                  </button>
+                  <button
+                    onClick={() => deleteMarkup(selectedMarkup.id)}
+                    disabled={isLocked}
+                    className="p-1 hover:bg-red-500/20 text-[#888] hover:text-red-400 disabled:opacity-30 rounded transition"
+                    title="Elimina marcatura (Canc)"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </>
+              )}
+              <button
+                onClick={() => setActiveRightPanel('none')}
+                className="p-1 hover:bg-[#333] text-[#999] hover:text-white rounded transition cursor-pointer"
+                title="Chiudi pannello proprietà"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 space-y-4 text-[#ccc]">
@@ -218,7 +227,17 @@ export const PropertiesSidebar: React.FC = () => {
                         max="12"
                         step="0.5"
                         value={selectedMarkup.strokeWidth}
-                        onChange={(e) => updateMarkup(selectedMarkup.id, { strokeWidth: parseFloat(e.target.value) })}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          const updates: any = { strokeWidth: val };
+                          if (selectedMarkup.compoundPaths && selectedMarkup.compoundPaths.length > 0) {
+                            updates.compoundPaths = selectedMarkup.compoundPaths.map((cp) => ({
+                              ...cp,
+                              strokeWidth: cp.strokeWidth === 0 ? 0 : val,
+                            }));
+                          }
+                          updateMarkup(selectedMarkup.id, updates);
+                        }}
                         className="w-full accent-[#0078d4]"
                       />
                     </div>
@@ -888,30 +907,28 @@ export const PropertiesSidebar: React.FC = () => {
         </aside>
       )}
 
-      {/* Striscia Verticale Destra a Icona (Width 36px) Stile Bluebeam Revu */}
-      <div className="w-[36px] bg-[#1a1a1c] border-l border-[#303032] flex flex-col items-center py-2 space-y-2">
-        <button
-          onClick={() => setActiveRightPanel(isOpen ? 'none' : 'properties')}
-          className={`w-7 h-7 rounded flex items-center justify-center transition ${
-            isOpen
-              ? 'bg-[#0078d4] text-white shadow ring-1 ring-white/30'
-              : 'text-[#888888] hover:text-white hover:bg-[#2a2a2c]'
-          }`}
-          title="Mostra / Nascondi Proprietà (Alt+P)"
-        >
-          <Sliders size={15} />
-        </button>
+      {/* Striscia Verticale Destra a Icona (visibile solo quando il pannello è chiuso per risparmiare spazio) */}
+      {!isOpen && (
+        <div className="w-[36px] bg-[#1a1a1c] border-l border-[#303032] flex flex-col items-center py-2 space-y-2">
+          <button
+            onClick={() => setActiveRightPanel('properties')}
+            className="w-7 h-7 rounded flex items-center justify-center text-[#888888] hover:text-white hover:bg-[#2a2a2c] transition cursor-pointer"
+            title="Mostra Proprietà (Alt+P)"
+          >
+            <Sliders size={15} />
+          </button>
 
-        <div className="flex-1" />
+          <div className="flex-1" />
 
-        <button
-          onClick={() => setActiveRightPanel(isOpen ? 'none' : 'properties')}
-          className="w-7 h-7 rounded flex items-center justify-center text-[#777] hover:text-white hover:bg-[#2a2a2c] transition"
-          title={isOpen ? 'Comprimi pannello proprietà' : 'Espandi pannello proprietà'}
-        >
-          {isOpen ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-        </button>
-      </div>
+          <button
+            onClick={() => setActiveRightPanel('properties')}
+            className="w-7 h-7 rounded flex items-center justify-center text-[#777] hover:text-white hover:bg-[#2a2a2c] transition cursor-pointer"
+            title="Espandi pannello proprietà"
+          >
+            <ChevronLeft size={14} />
+          </button>
+        </div>
+      )}
     </div>
   );
 };
