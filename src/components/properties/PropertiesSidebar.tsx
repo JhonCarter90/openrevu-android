@@ -209,7 +209,16 @@ export const PropertiesSidebar: React.FC = () => {
                         <BluebeamColorPicker
                           disabled={isLocked}
                           color={selectedMarkup.strokeColor}
-                          onChange={(c) => updateMarkup(selectedMarkup.id, { strokeColor: c })}
+                          onChange={(c) => {
+                            const updates: any = { strokeColor: c };
+                            if (selectedMarkup.compoundPaths && selectedMarkup.compoundPaths.length > 0) {
+                              updates.compoundPaths = selectedMarkup.compoundPaths.map((cp) => ({
+                                ...cp,
+                                strokeColor: cp.strokeColor === 'transparent' ? 'transparent' : c,
+                              }));
+                            }
+                            updateMarkup(selectedMarkup.id, updates);
+                          }}
                           allowTransparent={false}
                           title="Colore Tratto"
                           size="sm"
@@ -249,7 +258,17 @@ export const PropertiesSidebar: React.FC = () => {
                     <select
                       disabled={isLocked}
                       value={selectedMarkup.lineStyle || 'solid'}
-                      onChange={(e) => updateMarkup(selectedMarkup.id, { lineStyle: e.target.value as any })}
+                      onChange={(e) => {
+                        const val = e.target.value as any;
+                        const updates: any = { lineStyle: val };
+                        if (selectedMarkup.compoundPaths && selectedMarkup.compoundPaths.length > 0) {
+                          updates.compoundPaths = selectedMarkup.compoundPaths.map((cp) => ({
+                            ...cp,
+                            lineStyle: val,
+                          }));
+                        }
+                        updateMarkup(selectedMarkup.id, updates);
+                      }}
                       className="w-full bg-[#252526] border border-[#3e3e42] rounded px-2 py-1 text-white text-[11px] focus:outline-none focus:border-[#0078d4]"
                     >
                       {LINE_STYLES.map((st) => (
@@ -289,7 +308,19 @@ export const PropertiesSidebar: React.FC = () => {
                         <BluebeamColorPicker
                           disabled={isLocked}
                           color={(selectedMarkup as any).fillColor || 'transparent'}
-                          onChange={(c) => updateMarkup(selectedMarkup.id, { fillColor: c })}
+                          onChange={(c) => {
+                            const updates: any = { fillColor: c };
+                            if (selectedMarkup.compoundPaths && selectedMarkup.compoundPaths.length > 0) {
+                              updates.compoundPaths = selectedMarkup.compoundPaths.map((cp) => ({
+                                ...cp,
+                                fillColor:
+                                  cp.fillColor && cp.fillColor !== 'transparent'
+                                    ? c
+                                    : cp.fillColor,
+                              }));
+                            }
+                            updateMarkup(selectedMarkup.id, updates);
+                          }}
                           allowTransparent={true}
                           title="Colore Riempimento (Trasparente o Colore)"
                           size="sm"

@@ -11,7 +11,9 @@ import {
   AlignCenter,
   AlignRight,
   AlignJustify,
-  Maximize2
+  Maximize2,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import { BluebeamIcon } from '@/components/icons/BluebeamIcon';
 import { BluebeamColorPicker } from './BluebeamColorPicker';
@@ -98,6 +100,8 @@ export const ContextualLinePropertiesBar: React.FC = () => {
     selectedMarkupIds,
     markups,
     updateMarkup,
+    proportionalScale,
+    setProportionalScale,
     activeRightPanel,
     setActiveRightPanel,
   } = useAppStore();
@@ -320,6 +324,22 @@ export const ContextualLinePropertiesBar: React.FC = () => {
             ➰
           </button>
         </div>
+      )}
+
+      {(activeTool === 'select' || selectedMarkupIds.length > 0) && (
+        <button
+          type="button"
+          onClick={() => setProportionalScale(!proportionalScale)}
+          className={`flex items-center gap-1 px-1.5 h-5 rounded border text-[10.5px] font-medium transition cursor-pointer shrink-0 ${
+            proportionalScale
+              ? 'bg-[#0078d4]/25 border-[#0078d4] text-[#4cc2ff]'
+              : 'bg-[#1e1e1e] border-[#444] text-[#aaa] hover:text-white'
+          }`}
+          title={proportionalScale ? 'Scala Proporzionale attiva (tocca per sbloccare)' : 'Scala Libera attiva (tocca per bloccare proporzioni)'}
+        >
+          {proportionalScale ? <Lock size={11} /> : <Unlock size={11} />}
+          <span>{proportionalScale ? 'Prop' : 'Libero'}</span>
+        </button>
       )}
 
       <div className="h-4 w-px bg-[#404044]" />

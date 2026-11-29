@@ -141,6 +141,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
     autoSizeSelectedMarkups,
     snapEnabled,
     orthoEnabled,
+    proportionalScale,
     penButtonAction,
     currentUser,
     markups,
@@ -3080,10 +3081,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
           { x: b.x, y: b.y + b.height },
         ];
         const fixedCorner = corners[oppIdx];
-        const keepAspect =
-          orig.type === 'stamp' ||
-          Boolean(orig.compoundPaths?.length) ||
-          ((orig.type === 'textbox' || orig.type === 'callout' || orig.type === 'cloud_plus') && isShiftPressed);
+        const keepAspect = proportionalScale ? !isShiftPressed : isShiftPressed;
         let newBox: { x: number; y: number; width: number; height: number };
         if (keepAspect && b.width > 1 && b.height > 1) {
           const aspect = b.width / b.height;

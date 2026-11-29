@@ -216,6 +216,8 @@ interface AppState {
   setSnapEnabled: (enabled: boolean) => void;
   orthoEnabled: boolean;
   setOrthoEnabled: (enabled: boolean) => void;
+  proportionalScale: boolean;
+  setProportionalScale: (enabled: boolean) => void;
   penButtonAction: PenButtonAction;
   setPenButtonAction: (action: PenButtonAction) => void;
   showPenToolbar: boolean;
@@ -1159,6 +1161,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSnapEnabled: (enabled) => set({ snapEnabled: enabled }),
   orthoEnabled: false,
   setOrthoEnabled: (enabled) => set({ orthoEnabled: enabled }),
+  proportionalScale: true,
+  setProportionalScale: (enabled) => set({ proportionalScale: enabled }),
   penButtonAction: ((typeof window !== 'undefined' && localStorage.getItem('openrevu_pen_button_action')) as PenButtonAction) || 'eraser',
   setPenButtonAction: (action) => {
     if (typeof window !== 'undefined') localStorage.setItem('openrevu_pen_button_action', action);

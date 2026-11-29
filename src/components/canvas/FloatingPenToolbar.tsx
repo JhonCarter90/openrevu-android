@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useAppStore, PenButtonAction } from '@/store/useAppStore';
 import { BluebeamIcon } from '@/components/icons/BluebeamIcon';
-import { GripHorizontal, Undo2, Redo2, X, PenTool } from 'lucide-react';
+import { GripHorizontal, Undo2, Redo2, X, PenTool, Lock, Unlock } from 'lucide-react';
 import { MarkupType } from '@/types/markup';
 
 const QUICK_TOOLS: Array<{ id: MarkupType; label: string; icon: string }> = [
@@ -23,6 +23,8 @@ export const FloatingPenToolbar: React.FC = () => {
     setActiveColor,
     orthoEnabled,
     setOrthoEnabled,
+    proportionalScale,
+    setProportionalScale,
     undo,
     redo,
     undoStack,
@@ -141,6 +143,19 @@ export const FloatingPenToolbar: React.FC = () => {
           title="Orto 0°/90°"
         >
           ⊥
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setProportionalScale(!proportionalScale)}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition cursor-pointer ${
+            proportionalScale
+              ? 'bg-[#0078d4]/30 border border-[#0078d4] text-[#4cc2ff]'
+              : 'bg-[#28282b] text-[#999] hover:text-white'
+          }`}
+          title={proportionalScale ? 'Scala Proporzionale BLOCCATA (tocca per sbloccare)' : 'Scala Libera SBLOCCATA (tocca per proporzionale)'}
+        >
+          {proportionalScale ? <Lock size={13} /> : <Unlock size={13} />}
         </button>
       </div>
 

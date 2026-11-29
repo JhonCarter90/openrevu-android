@@ -429,6 +429,36 @@ export const ToolChestSidebar: React.FC = () => {
           localStorage.setItem('openrevu_btx_purged_v1', '1');
         } catch {}
       }
+
+      // Carica automaticamente i simboli P&ID di default se non già presenti
+      const existingIds = new Set(useAppStore.getState().toolSets.map((ts) => ts.id));
+      (deskelyPidCatalog as any[]).forEach((cat) => {
+        const setId = `deskely-${cat.title}`;
+        if (existingIds.has(setId)) return;
+        const items = (cat.tools || []).map((t: any) =>
+          symbolToolToMarkup({
+            id: t.id,
+            name: t.name,
+            subject: t.name,
+            category: cat.title,
+            type: 'stamp_symbol',
+            strokeColor: '#ef4444',
+            strokeWidth: 1.5,
+            opacity: 1,
+            compoundPaths: t.compoundPaths || [],
+            aspectRatio: 1.5,
+            defaultWidth: t.defaultWidth || 48,
+            defaultHeight: t.defaultHeight || 32,
+          })
+        );
+        if (items.length > 0) {
+          useAppStore.getState().addToolSet({
+            id: setId,
+            title: cat.title,
+            items,
+          });
+        }
+      });
     };
     initCatalog();
     return () => {
