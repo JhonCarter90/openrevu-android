@@ -14,6 +14,10 @@ import {
   Check,
   ChevronRight,
   FolderOpen,
+  Folder,
+  FolderPlus,
+  ArrowLeft,
+  Pencil,
 } from 'lucide-react';
 
 export const HomePage: React.FC = () => {
@@ -21,6 +25,13 @@ export const HomePage: React.FC = () => {
 
   const {
     recentDocuments,
+    homeFolders,
+    activeHomeFolderId,
+    setActiveHomeFolderId,
+    createHomeFolder,
+    renameHomeFolder,
+    deleteHomeFolder,
+    moveRecentToFolder,
     openDocuments,
     switchDocument,
     removeRecentDocument,
@@ -28,6 +39,11 @@ export const HomePage: React.FC = () => {
     openMultipleDocuments,
     currentUser,
   } = useAppStore();
+
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
+  const [editingFolderName, setEditingFolderName] = useState('');
 
   const [selectedFormat, setSelectedFormat] = useState<PageFormat>('A3');
   const [orientation, setOrientation] = useState<PageOrientation>('landscape');
@@ -194,29 +210,182 @@ export const HomePage: React.FC = () => {
 
         {/* Griglia asimmetrica 5 / 7 */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Colonna sinistra: Documenti recenti */}
+          {/* Colonna sinistra: Cartelle e Documenti recenti */}
           <section className="lg:col-span-5 bg-[#19191b] border border-white/[0.08] rounded-xl p-5 flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-              <div className="flex items-center gap-2">
-                <Clock size={16} strokeWidth={1.5} className="text-[#85858b]" />
-                <h2 className="text-[14px] font-medium text-[#ededed]">Documenti recenti</h2>
+              <div className="flex items-center gap-2 min-w-0">
+                {activeHomeFolderId ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveHomeFolderId(null)}
+                    className="flex items-center gap-1.5 text-[13px] font-medium text-[#4cc2ff] hover:text-white cursor-pointer truncate"
+                    title="Torna a tutte le cartelle"
+                  >
+                    <ArrowLeft size={15} />
+                    <span className="truncate">
+                      {homeFolders.find((f) => f.id === activeHomeFolderId)?.name || 'Cartella'}
+                    </span>
+                  </button>
+                ) : (
+                  <>
+                    <Clock size={16} strokeWidth={1.5} className="text-[#85858b]" />
+                    <h2 className="text-[14px] font-medium text-[#ededed]">Archivio & Cartelle</h2>
+                  </>
+                )}
               </div>
-              <span className="text-[12px] text-[#85858b] font-mono tabular-nums">
-                {recentDocuments.length}
-              </span>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {!activeHomeFolderId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCreatingFolder((v) => !v);
+                      setNewFolderName('');
+                    }}
+                    className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#232325] hover:bg-[#0078d4] text-[#ededed] text-[11px] font-medium border border-white/[0.08] transition-colors cursor-pointer"
+                    title="Crea nuova cartella"
+                  >
+                    <FolderPlus size={13} />
+                    <span>Nuova cartella</span>
+                  </button>
+                )}
+                <span className="text-[12px] text-[#85858b] font-mono tabular-nums">
+                  {activeHomeFolderId
+                    ? recentDocuments.filter((d) => d.folderId === activeHomeFolderId).length
+                    : recentDocuments.length}
+                </span>
+              </div>
             </div>
 
+            {/* Creazione rapida nuova cartella */}
+            {isCreatingFolder && !activeHomeFolderId && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (newFolderName.trim()) {
+                    createHomeFolder(newFolderName.trim());
+                  }
+                  setNewFolderName('');
+                  setIsCreatingFolder(false);
+                }}
+                className="mt-3 flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  autoFocus
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  placeholder="Nome cartella (es. P&ID Impianto)..."
+                  className="flex-1 bg-[#141415] border border-[#0078d4] rounded-md px-2.5 py-1.5 text-[12px] text-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-2.5 py-1.5 bg-[#0078d4] hover:bg-[#106ebe] text-white rounded-md text-[12px] font-medium cursor-pointer"
+                >
+                  Crea
+                </button>
+              </form>
+            )}
+
             <div className="flex-1 overflow-y-auto mt-3 space-y-1.5 max-h-[440px] pr-1">
-              {recentDocuments.length === 0 ? (
-                <div className="py-12 text-center text-[#85858b] text-[13px]">
-                  <FolderOpen size={24} strokeWidth={1.5} className="mx-auto mb-3 text-[#85858b]" />
-                  <p className="text-[#a1a1a6]">Nessun documento in cronologia</p>
-                  <p className="text-[12px] mt-1 text-[#85858b]">
-                    Apri uno o più file PDF dal disco o dalla rete
-                  </p>
+              {/* Elenco Cartelle (quando si è nella root della Home) */}
+              {!activeHomeFolderId && homeFolders.length > 0 && (
+                <div className="space-y-1 pb-2 mb-2 border-b border-white/[0.06]">
+                  {homeFolders.map((folder) => {
+                    const count = recentDocuments.filter((d) => d.folderId === folder.id).length;
+                    const isEditing = editingFolderId === folder.id;
+                    return (
+                      <div
+                        key={folder.id}
+                        onClick={() => !isEditing && setActiveHomeFolderId(folder.id)}
+                        className="group bg-[#141415]/80 hover:bg-[#232325] border border-white/[0.06] hover:border-[#0078d4]/50 rounded-lg px-3 py-2 flex items-center justify-between cursor-pointer transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <Folder size={17} className="text-[#4cc2ff] shrink-0 fill-[#4cc2ff]/20" />
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              autoFocus
+                              value={editingFolderName}
+                              onChange={(e) => setEditingFolderName(e.target.value)}
+                              onClick={(e) => e.stopPropagation()}
+                              onBlur={() => {
+                                if (editingFolderName.trim()) renameHomeFolder(folder.id, editingFolderName);
+                                setEditingFolderId(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  if (editingFolderName.trim()) renameHomeFolder(folder.id, editingFolderName);
+                                  setEditingFolderId(null);
+                                } else if (e.key === 'Escape') {
+                                  setEditingFolderId(null);
+                                }
+                              }}
+                              className="bg-[#19191b] border border-[#0078d4] rounded px-2 py-0.5 text-[12px] text-white flex-1 focus:outline-none"
+                            />
+                          ) : (
+                            <span className="text-[13px] font-medium text-[#ededed] truncate">
+                              {folder.name}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0 ml-2">
+                          <span className="text-[11px] font-mono text-[#85858b] px-1.5 py-0.5 rounded bg-[#19191b]">
+                            {count}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingFolderId(folder.id);
+                              setEditingFolderName(folder.name);
+                            }}
+                            className="p-1 text-[#85858b] hover:text-white rounded cursor-pointer"
+                            title="Rinomina cartella"
+                          >
+                            <Pencil size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteHomeFolder(folder.id);
+                            }}
+                            className="p-1 text-[#85858b] hover:text-[#e5484d] rounded cursor-pointer"
+                            title="Elimina cartella (i file restano nei recenti)"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ) : (
-                recentDocuments.map((doc) => (
+              )}
+
+              {(() => {
+                const visibleDocs = activeHomeFolderId
+                  ? recentDocuments.filter((d) => d.folderId === activeHomeFolderId)
+                  : recentDocuments.filter((d) => !d.folderId);
+
+                if (visibleDocs.length === 0) {
+                  return (
+                    <div className="py-10 text-center text-[#85858b] text-[13px]">
+                      <FolderOpen size={24} strokeWidth={1.5} className="mx-auto mb-3 text-[#85858b]" />
+                      <p className="text-[#a1a1a6]">
+                        {activeHomeFolderId ? 'Cartella vuota' : 'Nessun documento fuori dalle cartelle'}
+                      </p>
+                      <p className="text-[12px] mt-1 text-[#85858b]">
+                        {activeHomeFolderId
+                          ? 'Apri un PDF qui o sposta un documento da "Archivio"'
+                          : 'Apri uno o più file PDF dal disco o dalla rete'}
+                      </p>
+                    </div>
+                  );
+                }
+
+                return visibleDocs.map((doc) => (
                   <div
                     key={doc.id}
                     onClick={() => handleOpenRecent(doc)}
@@ -233,21 +402,36 @@ export const HomePage: React.FC = () => {
                         <div className="text-[12px] text-[#85858b] flex items-center gap-2 mt-0.5 font-mono tabular-nums">
                           <span className="text-[#a1a1a6]">{doc.format || 'A3'}</span>
                           <span>·</span>
-                          <span>{doc.numPages} {doc.numPages === 1 ? 'pag' : 'pag'}</span>
+                          <span>{doc.numPages} pag</span>
                           <span>·</span>
                           <span>{new Date(doc.lastOpened).toLocaleDateString('it-IT')}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      {homeFolders.length > 0 && (
+                        <select
+                          value={doc.folderId || ''}
+                          onChange={(e) => moveRecentToFolder(doc.id, e.target.value || undefined)}
+                          className="bg-[#141415] border border-white/[0.1] rounded px-1.5 py-0.5 text-[10.5px] text-[#bbb] max-w-[95px] cursor-pointer focus:outline-none"
+                          title="Sposta nella cartella"
+                        >
+                          <option value="">Home</option>
+                          {homeFolders.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           removeRecentDocument(doc.id);
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-1.5 text-[#85858b] hover:text-[#e5484d] rounded-md transition-colors cursor-pointer"
+                        className="p-1.5 text-[#85858b] hover:text-[#e5484d] rounded-md transition-colors cursor-pointer"
                         title="Rimuovi dalla cronologia"
                       >
                         <Trash2 size={14} strokeWidth={1.5} />
@@ -255,8 +439,8 @@ export const HomePage: React.FC = () => {
                       <ChevronRight size={15} strokeWidth={1.5} className="text-[#85858b] group-hover:text-[#ededed] transition-colors" />
                     </div>
                   </div>
-                ))
-              )}
+                ));
+              })()}
             </div>
 
             <div className="pt-3 mt-4 border-t border-white/[0.08] flex justify-between items-center text-[12px] text-[#85858b]">

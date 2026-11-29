@@ -1,6 +1,7 @@
 import { useAppStore } from '@/store/useAppStore';
 import { PDFManager } from '@/core/pdf/pdfManager';
 import { PDFAnnotationSerializer } from '@/core/serialization/pdfAnnotationSerializer';
+import { saveRecentFileData } from '@/core/storage/recentFilesDb';
 
 export interface SaveDocumentResult {
   saved: boolean;
@@ -246,6 +247,7 @@ export async function saveActiveDocument(options?: { saveAs?: boolean }): Promis
         directory: Directory.Documents,
         recursive: true,
       });
+      void saveRecentFileData(suggestedName, exportedBytes);
       state.markDocumentSaved(activeDocumentId);
       alert(`PDF salvato in Documenti/${targetPath}`);
       return { saved: true, fileName: suggestedName, mode: 'overwrite' };

@@ -13,6 +13,7 @@ import { recognizeFreehandShape } from '@/core/markup/shapeRecognizer';
 import { TextLayoutHelper } from '@/core/markup/textLayoutHelper';
 import { PDFPageView, ExtractedTextItem } from './PDFPageView';
 import { BluebeamContextMenu, ContextMenuState } from './BluebeamContextMenu';
+import { FloatingPenToolbar } from './FloatingPenToolbar';
 import { 
   Point2D, 
   AnyMarkup, 
@@ -140,6 +141,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
     autoSizeSelectedMarkups,
     snapEnabled,
     orthoEnabled,
+    penButtonAction,
     currentUser,
     markups,
     selectedMarkupIds,
@@ -3415,6 +3417,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
   };
 
   const isErasingRef = useRef<boolean>(false);
+  const penButtonModeRef = useRef<'eraser' | 'pan' | 'select' | null>(null);
   const isDrawingFreehandCloudRef = useRef<boolean>(false);
   const activePointersRef = useRef<Map<number, { x: number; y: number; type: string }>>(new Map());
   const activePenIdRef = useRef<number | null>(null);
@@ -3476,6 +3479,46 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
       singleTouchPanRef.current = null;
       touchPinchRef.current = null;
       lastDrawStartTimeRef.current = Date.now();
+
+      const isStylusButton = e.button === 2 || (e.buttons & 2) !== 0 || (e.buttons & 32) !== 0;
+      if (isStylusButton) {
+        penButtonModeRef.current = penButtonAction;
+        if (penButtonAction === 'eraser') {
+          isErasingRef.current = true;
+          const synth = buildSyntheticMouseEvent(e.clientX, e.clientY);
+          const rawPt = getPdfPointFromEvent(synth);
+          if (rawPt) {
+            const pageIndex = getPageIndexFromEvent(synth);
+            const hit = markups
+              .filter((m) => isMarkupBelongingToPane(m) && (m.pageIndex ?? 0) === pageIndex && !useAppStore.getState().lockedMarkupIds.includes(m.id))
+              .reverse()
+              .find((m) => HitTester.hitTestMarkup(rawPt, m, 12 / viewport.zoom));
+            if (hit) deleteMarkup(hit.id);
+          }
+          return;
+        }
+        if (penButtonAction === 'pan') {
+          setIsPanning(true);
+          setPanStart({ x: e.clientX - viewport.panX, y: e.clientY - viewport.panY });
+          return;
+        }
+        if (penButtonAction === 'select') {
+          const synth = buildSyntheticMouseEvent(e.clientX, e.clientY);
+          const rawPt = getPdfPointFromEvent(synth);
+          if (rawPt) {
+            const pageIndex = getPageIndexFromEvent(synth);
+            const hit = markups
+              .filter((m) => isMarkupBelongingToPane(m) && (m.pageIndex ?? 0) === pageIndex)
+              .reverse()
+              .find((m) => HitTester.hitTestMarkup(rawPt, m, 10 / viewport.zoom));
+            selectMarkup(hit ? hit.id : null);
+          }
+          return;
+        }
+      } else {
+        penButtonModeRef.current = null;
+      }
+
       handleMouseDown(buildSyntheticMouseEvent(e.clientX, e.clientY));
       return;
     }
@@ -3528,7 +3571,26 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
 
     if (e.pointerType === 'pen') {
       lastPenTimeRef.current = Date.now();
-      if (activePenIdRef.current === e.pointerId || e.buttons > 0) {
+      if (penButtonModeRef.current === 'eraser') {
+        const synth = buildSyntheticMouseEvent(e.clientX, e.clientY);
+        const rawPt = getPdfPointFromEvent(synth);
+        if (rawPt) {
+          const pageIndex = getPageIndexFromEvent(synth);
+          const hit = markups
+            .filter((m) => isMarkupBelongingToPane(m) && (m.pageIndex ?? 0) === pageIndex && !useAppStore.getState().lockedMarkupIds.includes(m.id))
+            .reverse()
+            .find((m) => HitTester.hitTestMarkup(rawPt, m, 12 / viewport.zoom));
+          if (hit) deleteMarkup(hit.id);
+          setCurrentMousePt(rawPt);
+        }
+        return;
+      }
+      if (penButtonModeRef.current === 'pan' && isPanning) {
+        setViewport({ panX: e.clientX - panStart.x, panY: e.clientY - panStart.y });
+        return;
+      }
+      // Supporta sia trascinamento (e.buttons > 0) che Hover in prossimità con la Focus Pen (aggiorna coordinate & Snap!)
+      if (activePenIdRef.current === e.pointerId || e.buttons >= 0) {
         handleMouseMove(buildSyntheticMouseEvent(e.clientX, e.clientY));
       }
       return;
@@ -3588,6 +3650,12 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
         activePenIdRef.current = null;
       }
       lastPenTimeRef.current = Date.now();
+      if (penButtonModeRef.current) {
+        penButtonModeRef.current = null;
+        isErasingRef.current = false;
+        if (isPanning) setIsPanning(false);
+        return;
+      }
       handleMouseUp(buildSyntheticMouseEvent(e.clientX, e.clientY));
       return;
     }
@@ -4293,6 +4361,9 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
           )}
         </div>
       )}
+
+      {/* Mini-tavolozza flottante Focus Pen (solo sul riquadro principale) */}
+      {!isSecondary && <FloatingPenToolbar />}
 
       {/* Slider verticale a destra per scorrere rapidamente le pagine del documento */}
       {numPages > 1 && (

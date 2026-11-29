@@ -31,6 +31,15 @@ export interface OpenDocumentItem {
   isReadOnly?: boolean;
 }
 
+export interface HomeFolder {
+  id: string;
+  name: string;
+  color?: string;
+  createdAt: string;
+}
+
+export type PenButtonAction = 'eraser' | 'pan' | 'select';
+
 export interface RecentDocumentItem {
   id: string;
   fileName: string;
@@ -39,6 +48,7 @@ export interface RecentDocumentItem {
   format?: string;
   fileSize?: string;
   isSample?: boolean;
+  folderId?: string;
 }
 
 export type SplitNode =
@@ -183,6 +193,13 @@ interface AppState {
     } | null
   ) => void;
   closeAllDocuments: () => void;
+  homeFolders: HomeFolder[];
+  activeHomeFolderId: string | null;
+  setActiveHomeFolderId: (folderId: string | null) => void;
+  createHomeFolder: (name: string, color?: string) => HomeFolder;
+  renameHomeFolder: (folderId: string, name: string) => void;
+  deleteHomeFolder: (folderId: string) => void;
+  moveRecentToFolder: (docId: string, folderId?: string) => void;
   addRecentDocument: (item: RecentDocumentItem) => void;
   removeRecentDocument: (id: string) => void;
 
@@ -199,6 +216,10 @@ interface AppState {
   setSnapEnabled: (enabled: boolean) => void;
   orthoEnabled: boolean;
   setOrthoEnabled: (enabled: boolean) => void;
+  penButtonAction: PenButtonAction;
+  setPenButtonAction: (action: PenButtonAction) => void;
+  showPenToolbar: boolean;
+  setShowPenToolbar: (show: boolean) => void;
   mouseWheelMode: 'zoom' | 'scroll';
   setMouseWheelMode: (mode: 'zoom' | 'scroll') => void;
   toggleMouseWheelMode: () => void;
@@ -685,6 +706,17 @@ const saveRecentToolsToStorage = (tools: AnyMarkup[]) => {
   scheduleDiskToolChestSync();
 };
 
+const loadSavedFolders = (): HomeFolder[] => {
+  try {
+    const raw = localStorage.getItem('openrevu_home_folders');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+};
+
 const loadSavedRecents = (): RecentDocumentItem[] => {
   try {
     const raw = localStorage.getItem('openrevu_recent_docs');
@@ -1035,9 +1067,68 @@ export const useAppStore = create<AppState>((set, get) => ({
     notifyHostDirtyState(updatedDocs);
   },
 
+  homeFolders: loadSavedFolders(),
+  activeHomeFolderId: null,
+  setActiveHomeFolderId: (folderId) => set({ activeHomeFolderId: folderId }),
+  createHomeFolder: (name, color = '#3b82f6') => {
+    const folder: HomeFolder = {
+      id: crypto.randomUUID(),
+      name: name.trim() || 'Nuova Cartella',
+      color,
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [...get().homeFolders, folder];
+    try {
+      localStorage.setItem('openrevu_home_folders', JSON.stringify(updated));
+    } catch {}
+    set({ homeFolders: updated });
+    return folder;
+  },
+  renameHomeFolder: (folderId, name) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const updated = get().homeFolders.map((f) => (f.id === folderId ? { ...f, name: trimmed } : f));
+    try {
+      localStorage.setItem('openrevu_home_folders', JSON.stringify(updated));
+    } catch {}
+    set({ homeFolders: updated });
+  },
+  deleteHomeFolder: (folderId) => {
+    const updatedFolders = get().homeFolders.filter((f) => f.id !== folderId);
+    const updatedRecents = get().recentDocuments.map((d) =>
+      d.folderId === folderId ? { ...d, folderId: undefined } : d
+    );
+    try {
+      localStorage.setItem('openrevu_home_folders', JSON.stringify(updatedFolders));
+      localStorage.setItem('openrevu_recent_docs', JSON.stringify(updatedRecents));
+    } catch {}
+    set({
+      homeFolders: updatedFolders,
+      recentDocuments: updatedRecents,
+      activeHomeFolderId: get().activeHomeFolderId === folderId ? null : get().activeHomeFolderId,
+    });
+  },
+  moveRecentToFolder: (docId, folderId) => {
+    const updated = get().recentDocuments.map((d) =>
+      d.id === docId ? { ...d, folderId } : d
+    );
+    try {
+      localStorage.setItem('openrevu_recent_docs', JSON.stringify(updated));
+    } catch {}
+    set({ recentDocuments: updated });
+  },
+
   addRecentDocument: (item) => {
+    const existing = get().recentDocuments.find((r) => r.fileName === item.fileName);
+    const resolvedFolderId =
+      item.folderId !== undefined
+        ? item.folderId
+        : existing?.folderId !== undefined
+        ? existing.folderId
+        : get().activeHomeFolderId || undefined;
     const recents = get().recentDocuments.filter((r) => r.fileName !== item.fileName);
-    const updated = [item, ...recents].slice(0, 20);
+    const mergedItem: RecentDocumentItem = { ...item, folderId: resolvedFolderId };
+    const updated = [mergedItem, ...recents].slice(0, 100);
     try {
       localStorage.setItem('openrevu_recent_docs', JSON.stringify(updated));
     } catch (e) {}
@@ -1068,6 +1159,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSnapEnabled: (enabled) => set({ snapEnabled: enabled }),
   orthoEnabled: false,
   setOrthoEnabled: (enabled) => set({ orthoEnabled: enabled }),
+  penButtonAction: ((typeof window !== 'undefined' && localStorage.getItem('openrevu_pen_button_action')) as PenButtonAction) || 'eraser',
+  setPenButtonAction: (action) => {
+    if (typeof window !== 'undefined') localStorage.setItem('openrevu_pen_button_action', action);
+    set({ penButtonAction: action });
+  },
+  showPenToolbar: typeof window !== 'undefined' && localStorage.getItem('openrevu_show_pen_toolbar') !== 'false',
+  setShowPenToolbar: (show) => {
+    if (typeof window !== 'undefined') localStorage.setItem('openrevu_show_pen_toolbar', String(show));
+    set({ showPenToolbar: show });
+  },
   mouseWheelMode: ((typeof window !== 'undefined' && localStorage.getItem('openrevu_mouse_wheel_mode')) as 'zoom' | 'scroll') || 'zoom',
   setMouseWheelMode: (mode) => {
     if (typeof window !== 'undefined') localStorage.setItem('openrevu_mouse_wheel_mode', mode);
