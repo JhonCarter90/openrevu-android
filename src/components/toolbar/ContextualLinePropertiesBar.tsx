@@ -281,8 +281,12 @@ export const ContextualLinePropertiesBar: React.FC = () => {
     if (selectedMarkup) updateMarkup(selectedMarkup.id, { extensionOffset: offset } as any);
   };
 
+  if (!selectedMarkup && (activeTool === 'pan' || activeTool === 'select_text' || activeTool === 'eraser')) {
+    return null;
+  }
+
   return (
-    <div className="h-9.5 bg-[#2b2b2c] border-b border-[#38383a] flex items-center px-2.5 space-x-2.5 text-[11.5px] text-[#cccccc] select-none shrink-0 overflow-x-auto shadow-xs">
+    <div className="h-7 bg-[#2b2b2c] border-b border-[#38383a] flex items-center px-2 space-x-1.5 text-[11px] text-[#cccccc] select-none shrink-0 overflow-x-auto shadow-xs">
       {/* 1. Icona dello strumento attivo con dropdown */}
       <div className="flex items-center space-x-0.5 px-1 py-0.5 bg-[#38383a] hover:bg-[#444] rounded border border-[#48484a] cursor-pointer">
         <BluebeamIcon name={activeTool === 'select' ? 'select' : activeTool} size={13} />

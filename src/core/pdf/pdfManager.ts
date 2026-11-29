@@ -66,7 +66,8 @@ export class PDFManager {
    */
   public async loadDocument(
     data: ArrayBuffer | Uint8Array,
-    docId: string = 'primary'
+    docId: string = 'primary',
+    skipMarkupExtraction: boolean = false
   ): Promise<{
     doc: pdfjsLib.PDFDocumentProxy;
     numPages: number;
@@ -125,12 +126,14 @@ export class PDFManager {
       };
     });
 
-    const existingMarkups = await PDFAnnotationSerializer.extractMarkupsFromDocument(
-      doc,
-      pages,
-      docId,
-      pdfLibBytes
-    );
+    const existingMarkups = skipMarkupExtraction
+      ? []
+      : await PDFAnnotationSerializer.extractMarkupsFromDocument(
+          doc,
+          pages,
+          docId,
+          pdfLibBytes
+        );
 
     return {
       doc,
@@ -209,7 +212,16 @@ export class PDFManager {
     if (existing && prevData === data) {
       return existing;
     }
-    const res = await this.loadDocument(data, docId);
+    // Se un altro docId ha già caricato esattamente lo stesso buffer, riutilizza senza ri-parsare
+    for (const [otherId, otherData] of this.docDataRefs.entries()) {
+      if (otherData === data && this.docs.has(otherId)) {
+        const sharedDoc = this.docs.get(otherId)!;
+        this.docs.set(docId, sharedDoc);
+        this.docDataRefs.set(docId, data);
+        return sharedDoc;
+      }
+    }
+    const res = await this.loadDocument(data, docId, true);
     return res.doc;
   }
 

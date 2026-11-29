@@ -220,40 +220,6 @@ export const MainToolbar: React.FC = () => {
             <Paintbrush size={15} />
           </button>
         </div>
-
-        <div className="flex items-center space-x-2 flex-shrink-0">
-          <button
-            onClick={() => setSnapEnabled(!snapEnabled)}
-            className={`flex items-center space-x-1 px-2 py-0.5 rounded transition border ${
-              snapEnabled
-                ? 'bg-[#107c41]/30 border-[#107c41] text-[#00ff66]'
-                : 'bg-[#1e1e1e] border-[#3e3e42] text-[#777]'
-            }`}
-            title="Snap ad Oggetto (Inizio, Punto Medio, Fine)"
-          >
-            <Magnet size={13} className={snapEnabled ? 'text-[#00ff66]' : 'text-[#777]'} />
-            <span className="font-mono text-[11px]">Snap {snapEnabled ? 'ON' : 'OFF'}</span>
-          </button>
-
-          <button
-            onClick={() => setOrthoEnabled(!orthoEnabled)}
-            className={`flex items-center space-x-1 px-2 py-0.5 rounded transition border ${
-              orthoEnabled
-                ? 'bg-[#0078d4]/30 border-[#0078d4] text-[#4cc2ff]'
-                : 'bg-[#1e1e1e] border-[#3e3e42] text-[#777]'
-            }`}
-            title="Modalità Orto (linee dritte orizzontali/verticali 0°/90°)"
-          >
-            <span className="font-mono text-[11px] font-bold">⊥ Orto {orthoEnabled ? 'ON' : 'OFF'}</span>
-          </button>
-
-          <div className="flex items-center space-x-1 bg-[#1e1e1e] px-2 py-0.5 rounded border border-[#3c3c3c]">
-            <Ruler size={12} className="text-[#00b7c3]" />
-            <span className="font-mono text-[#00b7c3] font-medium text-[11px]">
-              {scaleCalibration ? scaleCalibration.formattedText : '1:1'}
-            </span>
-          </div>
-        </div>
       </div>
 
       {/* LIVELLO 2: Proprietà CAD (Contorno, Tratto, Stile, Retino, Riempimento, Opacità) */}

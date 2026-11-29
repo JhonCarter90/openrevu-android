@@ -834,7 +834,54 @@ export class PDFAnnotationSerializer {
             }
             const creationDate = this.parsePDFDate(a.creationDate || a.modificationDate);
             const modificationDate = this.parsePDFDate(a.modificationDate || a.creationDate);
-            const opacity = typeof a.opacity === 'number' ? Math.max(0.1, Math.min(1, a.opacity)) : 1;
+
+            // Estrae l'opacità reale da PDF.js (a.opacity), dal dizionario /Annot (/CA o /ca), oppure da /AP /N /Resources /ExtGState
+            let extractedOpacity: number | undefined =
+              typeof a.opacity === 'number' && !isNaN(a.opacity) ? a.opacity : undefined;
+
+            if (extractedOpacity === undefined && rawDict && pdfDoc) {
+              const caObj = rawDict.get(PDFName.of('CA')) || rawDict.get(PDFName.of('ca'));
+              const lookedCa = caObj ? pdfDoc.context.lookup(caObj) : null;
+              if (lookedCa instanceof PDFNumber) {
+                extractedOpacity = lookedCa.asNumber();
+              }
+            }
+
+            if (extractedOpacity === undefined && rawDict && pdfDoc) {
+              try {
+                const apObj = rawDict.get(PDFName.of('AP'));
+                const apDict = apObj ? pdfDoc.context.lookup(apObj) : null;
+                if (apDict instanceof PDFDict) {
+                  const nObj = apDict.get(PDFName.of('N'));
+                  const nStream = nObj ? pdfDoc.context.lookup(nObj) : null;
+                  const nDict = (nStream as any)?.dict instanceof PDFDict ? ((nStream as any).dict as PDFDict) : nStream instanceof PDFDict ? nStream : null;
+                  const resObj = nDict?.get(PDFName.of('Resources'));
+                  const resDict = resObj ? pdfDoc.context.lookup(resObj) : null;
+                  if (resDict instanceof PDFDict) {
+                    const gsObj = resDict.get(PDFName.of('ExtGState'));
+                    const gsDict = gsObj ? pdfDoc.context.lookup(gsObj) : null;
+                    if (gsDict instanceof PDFDict) {
+                      for (const [, val] of gsDict.entries()) {
+                        const stateDict = pdfDoc.context.lookup(val);
+                        if (stateDict instanceof PDFDict) {
+                          const caFill = stateDict.get(PDFName.of('ca')) || stateDict.get(PDFName.of('CA'));
+                          const caNum = caFill ? pdfDoc.context.lookup(caFill) : null;
+                          if (caNum instanceof PDFNumber && caNum.asNumber() < 0.99) {
+                            extractedOpacity = caNum.asNumber();
+                            break;
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              } catch {}
+            }
+
+            const opacity =
+              typeof extractedOpacity === 'number' && !isNaN(extractedOpacity)
+                ? Math.max(0.05, Math.min(1, extractedOpacity))
+                : 1;
 
             if (!a.rect || a.rect.length < 4) continue;
             const [vx1, vy1, vx2, vy2] = viewport.convertToViewportRectangle(a.rect);

@@ -174,37 +174,42 @@ export async function rotatePagesInActiveDocument(
   );
   if (uniqueIndices.length === 0) return;
 
-  const pdfDoc = await PDFDocument.load(st.fileBytes, { ignoreEncryption: true });
-  const pages = pdfDoc.getPages();
-  const rotatedSet = new Set(uniqueIndices);
+  try {
+    const pdfDoc = await PDFDocument.load(st.fileBytes, { ignoreEncryption: true });
+    const pages = pdfDoc.getPages();
+    const rotatedSet = new Set(uniqueIndices);
 
-  for (const idx of uniqueIndices) {
-    const page = pages[idx];
-    if (!page) continue;
-    const curRot = page.getRotation().angle || 0;
-    const nextRot = ((curRot + deltaDegrees) % 360 + 360) % 360;
-    page.setRotation(degrees(nextRot));
+    for (const idx of uniqueIndices) {
+      const page = pages[idx];
+      if (!page) continue;
+      const curRot = page.getRotation().angle || 0;
+      const nextRot = ((curRot + deltaDegrees) % 360 + 360) % 360;
+      page.setRotation(degrees(nextRot));
+    }
+
+    const nextBytes = await pdfDoc.save({ useObjectStreams: false });
+    const reloaded = await PDFManager.getInstance().loadDocument(nextBytes, docId, true);
+
+    // Mantiene eventuali etichette personalizzate già presenti in pagesInfo
+    const mergedPagesInfo = reloaded.pagesInfo.map((p, idx) => ({
+      ...p,
+      label: p.label || st.pagesInfo[idx]?.label,
+    }));
+
+    // Ruota anche le coordinate dei markup sulle pagine ruotate
+    const updatedMarkups = st.markups.map((m) => {
+      const pIdx = m.pageIndex ?? 0;
+      if (!rotatedSet.has(pIdx)) return m;
+      const oldInfo = st.pagesInfo[pIdx];
+      if (!oldInfo) return m;
+      return rotateMarkupForPage(m, oldInfo.width, oldInfo.height, deltaDegrees);
+    });
+
+    st.updateActiveDocumentStructure(nextBytes, mergedPagesInfo, updatedMarkups, st.currentPage);
+  } catch (err: any) {
+    console.error('Errore rotazione pagina:', err);
+    alert(`Impossibile ruotare la pagina: ${err?.message || 'PDF protetto o non modificabile.'}`);
   }
-
-  const nextBytes = await pdfDoc.save({ useObjectStreams: false });
-  const reloaded = await PDFManager.getInstance().loadDocument(nextBytes, docId);
-
-  // Mantiene eventuali etichette personalizzate già presenti in pagesInfo
-  const mergedPagesInfo = reloaded.pagesInfo.map((p, idx) => ({
-    ...p,
-    label: p.label || st.pagesInfo[idx]?.label,
-  }));
-
-  // Ruota anche le coordinate dei markup sulle pagine ruotate
-  const updatedMarkups = st.markups.map((m) => {
-    const pIdx = m.pageIndex ?? 0;
-    if (!rotatedSet.has(pIdx)) return m;
-    const oldInfo = st.pagesInfo[pIdx];
-    if (!oldInfo) return m;
-    return rotateMarkupForPage(m, oldInfo.width, oldInfo.height, deltaDegrees);
-  });
-
-  st.updateActiveDocumentStructure(nextBytes, mergedPagesInfo, updatedMarkups, st.currentPage);
 }
 
 /**
