@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { PDFManager } from '@/core/pdf/pdfManager';
 import { loadStartupNativeFileIfPresent } from '@/core/storage/pdfFileService';
-import { TopHeader } from '@/components/toolbar/TopHeader';
 import { BluebeamMenuBar } from '@/components/toolbar/BluebeamMenuBar';
 import { DocumentTabBar } from '@/components/navigation/DocumentTabBar';
 import { MainToolbar } from '@/components/toolbar/MainToolbar';
@@ -87,10 +86,7 @@ export const App: React.FC = () => {
       onDrop={handleDropFiles}
       className="flex flex-col h-screen w-screen bg-[#141415] overflow-hidden text-[#ededed] select-none font-sans"
     >
-      {/* 1. Header Superiore */}
-      <TopHeader />
-
-      {/* 2. Menu Bar Stile Bluebeam (File, Modifica, Visualizza, Documento, Strumenti, Finestra) */}
+      {/* 1. Menu Bar Unificata (Logo, File..Finestra, Azioni Rapide) */}
       <BluebeamMenuBar />
 
       {/* 3. Barra Schede Documenti (Document Tabs stile Bluebeam) */}

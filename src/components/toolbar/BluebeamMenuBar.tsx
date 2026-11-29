@@ -17,13 +17,17 @@ import {
   Save, 
   Download, 
   Undo, 
+  Undo2,
   Redo, 
+  Redo2,
   Scissors, 
   Copy, 
   Trash2, 
   ZoomIn, 
   ZoomOut, 
+  RotateCcw,
   RotateCw, 
+  FilePlus2,
   Split, 
   Columns, 
   Rows, 
@@ -144,7 +148,7 @@ export const BluebeamMenuBar: React.FC = () => {
   const shortcutClass = 'text-[10px] text-[#888888] group-hover:text-white/80 font-mono ml-3';
 
   return (
-    <div ref={menuBarRef} className="h-6 bg-[#181818] border-b border-[#2d2d30] flex items-center px-1 text-xs relative select-none">
+    <div ref={menuBarRef} className="h-8 bg-[#141415] border-b border-[#2d2d30] flex items-center px-2 text-xs relative select-none gap-1 shrink-0">
       <input
         type="file"
         ref={fileInputRef}
@@ -153,6 +157,21 @@ export const BluebeamMenuBar: React.FC = () => {
         multiple
         className="hidden"
       />
+
+      {/* Logo + OpenRevu */}
+      <button
+        type="button"
+        onClick={() => switchDocument('home')}
+        className="flex items-center gap-1.5 pr-2 mr-1 border-r border-white/[0.08] text-[#ededed] hover:text-white shrink-0 cursor-pointer"
+        title="Torna alla Home"
+      >
+        <img
+          src="./logo.png"
+          alt="OpenRevu"
+          className="w-5 h-5 rounded object-cover border border-white/10 shrink-0"
+        />
+        <span className="text-[12.5px] font-semibold tracking-tight whitespace-nowrap">OpenRevu</span>
+      </button>
 
       {/* MENU FILE */}
       <div className="relative">
@@ -824,11 +843,83 @@ export const BluebeamMenuBar: React.FC = () => {
         )}
       </div>
 
+      <div className="flex items-center gap-0.5 ml-2 pl-2 border-l border-white/[0.08] shrink-0">
+        <button
+          type="button"
+          onClick={() => undo()}
+          disabled={undoStack.length === 0}
+          className="w-6 h-6 flex items-center justify-center text-[#ddd] hover:text-white hover:bg-[#2a2a2d] disabled:text-[#555] disabled:hover:bg-transparent rounded cursor-pointer transition-colors"
+          title="Annulla (Ctrl+Z)"
+        >
+          <Undo2 size={14} strokeWidth={1.6} />
+        </button>
+        <button
+          type="button"
+          onClick={() => redo()}
+          disabled={redoStack.length === 0}
+          className="w-6 h-6 flex items-center justify-center text-[#ddd] hover:text-white hover:bg-[#2a2a2d] disabled:text-[#555] disabled:hover:bg-transparent rounded cursor-pointer transition-colors"
+          title="Ripeti (Ctrl+Y)"
+        >
+          <Redo2 size={14} strokeWidth={1.6} />
+        </button>
+
+        <div className="h-3.5 w-px bg-white/[0.08] mx-1" />
+
+        <button
+          type="button"
+          onClick={() => void rotatePagesInActiveDocument([Math.max(0, currentPage - 1)], -90)}
+          disabled={!fileBytes}
+          className="w-6 h-6 flex items-center justify-center text-[#bbb] hover:text-white hover:bg-[#2a2a2d] disabled:text-[#555] disabled:hover:bg-transparent rounded cursor-pointer transition-colors"
+          title="Ruota pagina corrente di 90° in senso antiorario"
+        >
+          <RotateCcw size={14} strokeWidth={1.6} />
+        </button>
+        <button
+          type="button"
+          onClick={() => void rotatePagesInActiveDocument([Math.max(0, currentPage - 1)], 90)}
+          disabled={!fileBytes}
+          className="w-6 h-6 flex items-center justify-center text-[#bbb] hover:text-white hover:bg-[#2a2a2d] disabled:text-[#555] disabled:hover:bg-transparent rounded cursor-pointer transition-colors"
+          title="Ruota pagina corrente di 90° in senso orario"
+        >
+          <RotateCw size={14} strokeWidth={1.6} />
+        </button>
+        <button
+          type="button"
+          onClick={() => useAppStore.getState().setInsertPagesModalOpen(true)}
+          disabled={!fileBytes}
+          className="w-6 h-6 flex items-center justify-center text-[#bbb] hover:text-white hover:bg-[#2a2a2d] disabled:text-[#555] disabled:hover:bg-transparent rounded cursor-pointer transition-colors"
+          title="Inserisci / Unisci pagine PDF"
+        >
+          <FilePlus2 size={14} strokeWidth={1.6} />
+        </button>
+      </div>
+
       <div className="flex-1" />
 
-      {/* Tag Versione e Compatibilità Bluebeam */}
-      <div className="text-[10px] text-[#777] font-mono pr-2">
-        OpenRevu <span className="text-[#0078d4] font-semibold">CAD Pro</span> • Revu 21 UI
+      {/* Azioni rapide File a destra + Tag Versione */}
+      <div className="flex items-center gap-1.5 shrink-0 pr-1">
+        <button
+          type="button"
+          onClick={() => void openPdfFilesWithPicker(() => fileInputRef.current?.click())}
+          className="flex items-center gap-1 px-2 h-6 bg-[#1f1f22] hover:bg-[#2a2a2d] border border-white/[0.08] text-[#ededed] rounded text-[11px] cursor-pointer whitespace-nowrap"
+          title="Apri PDF"
+        >
+          <FolderOpen size={12} />
+          <span>Apri</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleExportPDF(false)}
+          disabled={!fileBytes}
+          className="flex items-center gap-1 px-2 h-6 bg-[#2563eb] hover:bg-[#1d4ed8] disabled:bg-[#1f1f22] disabled:text-[#666] text-white rounded text-[11px] font-medium cursor-pointer whitespace-nowrap"
+          title="Salva PDF"
+        >
+          <Save size={12} />
+          <span>Salva</span>
+        </button>
+        <span className="hidden xl:inline text-[10px] text-[#777] font-mono pl-1">
+          OpenRevu <span className="text-[#0078d4] font-semibold">CAD Pro</span>
+        </span>
       </div>
     </div>
   );
