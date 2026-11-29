@@ -1796,6 +1796,9 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    if (!(e as any).__fromPointer && Date.now() - ignoreNextMouseFromPointerRef.current < 500) {
+      return;
+    }
     if (inlineEditor) {
       commitInlineText();
     }
@@ -2643,6 +2646,9 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
+    if (!(e as any).__fromPointer && Date.now() - ignoreNextMouseFromPointerRef.current < 500) {
+      return;
+    }
     if (isPanning) {
       setViewport({
         panX: e.clientX - panStart.x,
@@ -3221,6 +3227,9 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
   };
 
   const handleMouseUp = (e: React.MouseEvent) => {
+    if (!(e as any).__fromPointer && Date.now() - ignoreNextMouseFromPointerRef.current < 500) {
+      return;
+    }
     if (isErasingRef.current) {
       isErasingRef.current = false;
       return;
@@ -3445,6 +3454,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
   const isErasingRef = useRef<boolean>(false);
   const penButtonModeRef = useRef<'eraser' | 'pan' | 'select' | null>(null);
   const pinchLockUntilAllUpRef = useRef<boolean>(false);
+  const ignoreNextMouseFromPointerRef = useRef<number>(0);
   const isDrawingFreehandCloudRef = useRef<boolean>(false);
   const activePointersRef = useRef<Map<number, { x: number; y: number; type: string }>>(new Map());
   const activePenIdRef = useRef<number | null>(null);
@@ -3463,6 +3473,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
 
   const buildSyntheticMouseEvent = (clientX: number, clientY: number): React.MouseEvent =>
     ({
+      __fromPointer: true,
       clientX,
       clientY,
       button: 0,
@@ -3492,6 +3503,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse') return;
+    ignoreNextMouseFromPointerRef.current = Date.now();
 
     // Palm rejection: scarta tocchi con area molto larga (>75px = palmo) o mentre la penna è poggiata
     if (e.pointerType === 'touch') {
@@ -3605,6 +3617,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
 
   const handlePointerMove = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse') return;
+    ignoreNextMouseFromPointerRef.current = Date.now();
 
     if (e.pointerType === 'pen') {
       lastPenTimeRef.current = Date.now();
@@ -3683,6 +3696,7 @@ export const PDFViewerCanvas: React.FC<PDFViewerCanvasProps> = ({ paneId = 'prim
 
   const handlePointerUpOrCancel = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse') return;
+    ignoreNextMouseFromPointerRef.current = Date.now();
 
     if (e.pointerType === 'pen') {
       if (activePenIdRef.current === e.pointerId) {
