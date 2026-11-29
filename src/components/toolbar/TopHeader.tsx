@@ -216,20 +216,22 @@ export const TopHeader: React.FC = () => {
   };
 
   return (
-    <header className="h-10 bg-[#0f0f10] border-b border-white/[0.08] flex items-center justify-between px-3 text-[12px] select-none">
+    <header className="h-10 bg-[#0f0f10] border-b border-white/[0.08] flex items-center justify-between px-3 gap-2 text-[12px] select-none overflow-x-auto whitespace-nowrap">
       {/* Brand & File Operations */}
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="flex items-center gap-2 text-[#ededed]">
-          <div className="w-6 h-6 bg-[#2563eb] rounded-md flex items-center justify-center text-white text-[12px] font-semibold">
-            R
-          </div>
-          <span className="text-[14px] font-medium">OpenRevu</span>
-          <span className="text-[11px] bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] px-1.5 py-0.5 rounded font-mono">
+      <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 text-[#ededed] shrink-0">
+          <img
+            src="./logo.png"
+            alt="OpenRevu"
+            className="w-6 h-6 rounded-md object-cover shrink-0 border border-white/10"
+          />
+          <span className="text-[14px] font-medium whitespace-nowrap">OpenRevu</span>
+          <span className="hidden sm:inline-block text-[10.5px] bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] px-1.5 py-0.5 rounded font-mono whitespace-nowrap">
             CAD Rev 3
           </span>
         </div>
 
-        <div className="h-4 w-px bg-white/[0.08] mx-1" />
+        <div className="h-4 w-px bg-white/[0.08] mx-0.5 shrink-0" />
 
         <input
           type="file"
@@ -243,10 +245,10 @@ export const TopHeader: React.FC = () => {
         <button
           type="button"
           onClick={() => void openPdfFilesWithPicker(() => fileInputRef.current?.click())}
-          className="flex items-center gap-1.5 px-2.5 h-7 bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] rounded-md transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 h-7 bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
           title="Apri uno o più PDF tecnici"
         >
-          <FileUp size={14} strokeWidth={1.5} className="text-[#a1a1a6]" />
+          <FileUp size={14} strokeWidth={1.5} className="text-[#a1a1a6] shrink-0" />
           <span>Apri PDF</span>
         </button>
 
@@ -254,7 +256,7 @@ export const TopHeader: React.FC = () => {
           type="button"
           onClick={() => void handleExportPDF(false)}
           disabled={!fileBytes || isSaving || isActiveReadOnly}
-          className={`flex items-center gap-1.5 px-2.5 h-7 rounded-md font-medium transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 px-2.5 h-7 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             saveSuccess
               ? 'bg-[#4cc38a]/20 border border-[#4cc38a]/40 text-[#4cc38a]'
               : 'bg-[#2563eb] hover:bg-[#1d4ed8] disabled:bg-[#19191b] disabled:border disabled:border-white/[0.08] disabled:text-[#85858b] disabled:cursor-not-allowed text-white'
@@ -268,7 +270,7 @@ export const TopHeader: React.FC = () => {
           {saveSuccess ? <Check size={14} strokeWidth={1.5} /> : <Save size={14} strokeWidth={1.5} />}
           <span>{isSaving ? 'Salvataggio' : saveSuccess ? 'Salvato' : 'Salva'}</span>
           {!isSaving && !saveSuccess && (
-            <kbd className="kbd-keycap !bg-black/25 !border-white/20 !text-white/80 ml-0.5">Ctrl+S</kbd>
+            <kbd className="hidden xl:inline-flex kbd-keycap !bg-black/25 !border-white/20 !text-white/80 ml-0.5">Ctrl+S</kbd>
           )}
         </button>
 
@@ -276,10 +278,10 @@ export const TopHeader: React.FC = () => {
           type="button"
           onClick={() => void handleExportPDF(true)}
           disabled={!fileBytes || isSaving}
-          className="flex items-center gap-1.5 px-2.5 h-7 bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] disabled:opacity-40 text-[#ededed] rounded-md transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 h-7 bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] disabled:opacity-40 text-[#ededed] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
           title="Salva una nuova copia del PDF con nome diverso (Ctrl+Shift+S)"
         >
-          <Download size={14} strokeWidth={1.5} className="text-[#a1a1a6]" />
+          <Download size={14} strokeWidth={1.5} className="text-[#a1a1a6] shrink-0" />
           <span>Salva con nome</span>
         </button>
 

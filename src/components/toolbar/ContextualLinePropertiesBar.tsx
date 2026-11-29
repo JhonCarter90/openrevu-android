@@ -294,30 +294,30 @@ export const ContextualLinePropertiesBar: React.FC = () => {
       </div>
 
       {activeTool === 'select' && (
-        <div className="flex items-center bg-[#1e1e1e] rounded p-0.5 border border-[#444]">
+        <div className="flex items-center bg-[#1e1e1e] rounded p-0.5 border border-[#444] shrink-0">
           <button
             type="button"
             onClick={() => setSelectFenceMode('rect')}
-            className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition ${
+            className={`w-6 h-5 flex items-center justify-center rounded text-[11px] font-medium transition cursor-pointer ${
               selectFenceMode === 'rect'
                 ? 'bg-[#0078d4] text-white'
                 : 'text-[#aaa] hover:text-white'
             }`}
-            title="Selezione Rettangolare (Verso Destra = Tutto compreso, Verso Sinistra = Interseca)"
+            title="Selezione Rettangolare"
           >
-            ▭ Rettangolo
+            ▭
           </button>
           <button
             type="button"
             onClick={() => setSelectFenceMode('lasso')}
-            className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition ${
+            className={`w-6 h-5 flex items-center justify-center rounded text-[11px] font-medium transition cursor-pointer ${
               selectFenceMode === 'lasso'
                 ? 'bg-[#0078d4] text-white'
                 : 'text-[#aaa] hover:text-white'
             }`}
-            title="Selezione Lazo (oppure Alt + Trascina)"
+            title="Selezione Lazo"
           >
-            ➰ Lazo
+            ➰
           </button>
         </div>
       )}
